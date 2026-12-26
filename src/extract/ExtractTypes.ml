@@ -100,6 +100,21 @@ let extract_literal (span : Meta.span) (fmt : F.formatter) ~(is_pattern : bool)
           if inside then F.pp_print_string fmt ")")
   | VStr s -> extract_str span ~inside fmt s
   | VPureString s -> extract_pure_string fmt s
+  | VFloat { float_ty; float_bits; _ }
+    when backend () = Lean && TypesUtils.lean_supports_float_type float_ty ->
+      (* Charon's raw IEEE word avoids double rounding via a decimal string.
+         Do not silently truncate an ill-formed LLBC literal. *)
+      let width =
+        match float_ty with
+        | F64 -> 64
+        | F32 -> 32
+        | F16 | F128 -> [%internal_error] span
+      in
+      [%cassert] span
+        (Z.sign float_bits >= 0 && Z.numbits float_bits <= width)
+        "Floating-point literal exceeds its bit width";
+      F.pp_print_string fmt
+        ("(" ^ float_name float_ty ^ ".ofBits " ^ Z.to_string float_bits ^ ")")
   | VChar _ | VFloat _ | VByteStr _ ->
       [%admit_raise] span
         "Float, string, non-ASCII chars and byte string literals are \

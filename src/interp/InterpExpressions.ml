@@ -106,6 +106,23 @@ let literal_to_tvalue (span : Meta.span) (ty : scalar_type) (cv : literal)
   (* Scalar, boolean... *)
   | TBool, VBool v -> { value = VLiteral (VBool v); ty = TScalar ty }
   | TChar, VChar v -> { value = VLiteral (VChar v); ty = TScalar ty }
+  | TFloat fty, VFloat v when v.float_ty = fty ->
+      (* Lean's model canonicalizes NaNs. Do not promise to preserve a
+         literal's sign or payload just because LLBC now contains its bits. *)
+      let exp_bits, frac_bits =
+        match fty with
+        | F16 -> (5, 10)
+        | F32 -> (8, 23)
+        | F64 -> (11, 52)
+        | F128 -> (15, 112)
+      in
+      if
+        Z.equal
+          (Z.extract v.float_bits frac_bits exp_bits)
+          (Z.pred (Z.shift_left Z.one exp_bits))
+        && not (Z.equal (Z.extract v.float_bits 0 frac_bits) Z.zero)
+      then [%craise] span "NaN literals are not supported by the Lean model";
+      { value = VLiteral (VFloat v); ty = TScalar ty }
   | TInteger (Signed int_ty), VScalar (SignedInteger (sv_ty, _) as sv) ->
       (* Check the type and the ranges *)
       [%sanity_check] span (int_ty = sv_ty);
@@ -981,6 +998,7 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
         | Not, (TScalar TBool as lty) -> lty
         | Not, (TScalar (TInteger (Signed _)) as lty) -> lty
         | Not, (TScalar (TInteger (Unsigned _)) as lty) -> lty
+        | Neg _, (TScalar (TFloat _) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Signed _)) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Unsigned _)) as lty) -> lty
         | Cast (CastScalar tgt_ty), _ -> TScalar tgt_ty
@@ -1024,7 +1042,18 @@ let eval_binary_op_concrete_compute (span : Meta.span) (binop : binop)
     (v1 : tvalue) (v2 : tvalue) (ctx : eval_ctx) : (tvalue, eval_error) result =
   (* Equality check binops (Eq, Ne) accept values from a wide variety of types.
    * The remaining binops only operate on scalars. *)
-  if binop = Eq || binop = Ne then (
+  let is_float (v : tvalue) =
+    match v.ty with
+    | TScalar (TFloat _) -> true
+    | _ -> false
+  in
+  if is_float v1 || is_float v2 then
+    (* Structural equality is not IEEE equality. Until a concrete IEEE evaluator
+       is implemented, reject rather than treating NaN as equal to itself. *)
+    [%craise] span
+      "Concrete floating-point evaluation is not supported; use symbolic \
+       translation"
+  else if binop = Eq || binop = Ne then (
     (* Equality operations *)
     [%cassert] span (v1.ty = v2.ty)
       "The arguments given to the binop don't have the same type";
@@ -1170,6 +1199,11 @@ let eval_binary_op_symbolic (config : config) (span : Meta.span) (binop : binop)
         when binop = Lt || binop = Le || binop = Ge || binop = Gt
              || binop = BitAnd || binop = BitOr || binop = BitXor ->
           TScalar TBool
+      | TScalar (TFloat fty1), TScalar (TFloat fty2) when fty1 = fty2 -> (
+          match binop with
+          | Lt | Le | Ge | Gt -> TScalar TBool
+          | Add _ | Sub _ | Mul _ | Div _ -> TScalar (TFloat fty1)
+          | _ -> [%craise] span "Unsupported floating-point operation")
       | TScalar lty1, TScalar lty2
         when scalar_type_is_integer lty1 && scalar_type_is_integer lty2 -> (
           let int_ty1, int_ty2 = (ty_as_integer v1.ty, ty_as_integer v2.ty) in
