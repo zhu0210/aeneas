@@ -598,6 +598,8 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
               let src_ty = translate_literal_type src_ty in
               let tgt_ty = translate_literal_type tgt_ty in
               (match (src_ty, tgt_ty) with
+              | (TFloat F32, TFloat F64 | TFloat F64, TFloat F32)
+                when Config.backend () = Lean -> ()
               | TFloat _, _ | _, TFloat _ ->
                   [%craise] ctx.span "Floating-point casts are not supported"
               | _ -> ());

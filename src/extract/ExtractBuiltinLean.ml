@@ -525,6 +525,9 @@ let lean_builtin_funs =
       "core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<u32, \
        usize, core::num::error::TryFromIntError>}::try_from"
       "core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from";
+    (* file: "Aeneas/Std/Float.lean", line: 108 *)
+    mk_fun "core::convert::num::{core::convert::From<f64, f32>}::from"
+      "core.f32.to_f64" ~can_fail:false;
     (* file: "Aeneas/Std/Core/Convert.lean", line: 31 *)
     mk_fun "core::convert::{core::convert::From<@T, @T>}::from"
       "core.convert.FromSame.from" ~can_fail:false;
@@ -1727,6 +1730,8 @@ let lean_builtin_trait_impls =
     (* file: "Aeneas/Std/Alloc/Vec.lean", line: 521 *)
     mk_trait_impl "core::convert::From<alloc::vec::Vec<@T>, [@T; @N]>"
       "core.convert.FromVecArray";
+    (* file: "Aeneas/Std/Float.lean", line: 115 *)
+    mk_trait_impl "core::convert::From<f64, f32>" "core.convert.FromF64F32";
     (* file: "Aeneas/Std/Core/Convert.lean", line: 21 *)
     mk_trait_impl "core::convert::Into<@Self, @T>" "core.convert.IntoFrom";
     (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 323 *)

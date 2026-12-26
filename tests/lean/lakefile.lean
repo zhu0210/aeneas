@@ -51,6 +51,8 @@ package «tests» {}
 @[default_target] lean_lib Float64Bits
 @[default_target] lean_lib FloatClamp
 @[default_target] lean_lib FloatClampTests
+@[default_target] lean_lib FloatCast
+@[default_target] lean_lib FloatCastTests
 @[default_target] lean_lib FnPtrGeneric
 @[default_target] lean_lib FromTo
 @[default_target] lean_lib GenericUnitOutput

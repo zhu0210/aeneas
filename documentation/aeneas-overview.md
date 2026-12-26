@@ -243,8 +243,14 @@ Of the standard library, only `is_finite`, `abs`, `sqrt`, `clamp`, `Clone`, `Cop
 example `max`, `floor`, `to_bits`, `PartialOrd` and `f32::EPSILON`) are extracted
 as axioms or not supported; write constants as literals.
 
+For `f32 as f64`, `f64 as f32` and `f64::from(f32)`, the Lean backend unpacks
+the source, rounds to nearest with ties to even in the destination format,
+then packs the result. Signed zeros and infinities retain their signs.
+NaN payloads are not modeled. In particular these definitions do not rely
+on Lean's opaque native precision casts.
+
 Not yet supported:
-- casts to or from float types (`as`);
+- casts between integers and floats;
 - `%` on floats;
 - NaN literals (the Lean model canonicalizes NaN payloads);
 - `f16` and `f128`;

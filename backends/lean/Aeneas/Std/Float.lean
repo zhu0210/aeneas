@@ -96,4 +96,24 @@ def core.f64.clamp (x lo hi : Float) : Result Float := do
   let y := if x < lo then lo else x
   return if hi < y then hi else y
 
+/- Precision casts. The native Lean conversion primitives are opaque.
+   Unpack the source exactly and round once at the destination precision.
+   In particular, a finite source can underflow to a signed zero or overflow
+   during packing. No representation of a NaN payload is promised. -/
+@[expose] def floatCast (dst : Float.Model.Format) :
+    Float.Model.UnpackedFloat → Float.Model.UnpackedFloat
+  | .finite s m e _ => Float.Model.UnpackedFloat.round dst s m e
+  | other => other
+
+@[expose, rust_fun "core::convert::num::{core::convert::From<f64, f32>}::from" -canFail]
+def core.f32.to_f64 (x : Float32) : Float :=
+  .ofModel (Float.Model.pack (floatCast .binary64 x.toModel.unpack))
+
+@[expose] def core.f64.to_f32 (x : Float) : Float32 :=
+  .ofModel (Float32.Model.pack (floatCast .binary32 x.toModel.unpack))
+
+@[expose, reducible, rust_trait_impl "core::convert::From<f64, f32>"]
+def core.convert.FromF64F32 : core.convert.From Float Float32 where
+  «from» := fun x => .ok (core.f32.to_f64 x)
+
 end Aeneas.Std

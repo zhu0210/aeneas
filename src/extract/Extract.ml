@@ -484,6 +484,10 @@ let extract_cast_kind_gen (span : Meta.span)
                 boolean), it gets compiled to [b] (i.e., no cast
                 is introduced). *)
              [%craise] span "Unexpected cast: bool to bool"
+         | TFloat F32, TFloat F64 when backend () = Lean ->
+             ("core.f32.to_f64", None, None)
+         | TFloat F64, TFloat F32 when backend () = Lean ->
+             ("core.f64.to_f32", None, None)
          | TFloat _, _ | _, TFloat _ ->
              [%craise] span "Floating-point casts are not supported"
          | _ -> [%craise] span "Unreachable"
